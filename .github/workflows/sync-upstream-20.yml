@@ -1,0 +1,31 @@
+name: Sync upstream 20.0
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-20-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync-20:
+    name: Fast-forward 20.0 from odoo/odoo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync fork branch 20.0 via GitHub merge-upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          resp="$(gh api "repos/${{ github.repository }}/merge-upstream" -X POST -f branch=20.0)"
+          echo "$resp"
+          merge_type="$(printf '%s' "$resp" | jq -r '.merge_type // ""')"
+          if [ "$merge_type" != "fast-forward" ] && [ "$merge_type" != "none" ]; then
+            echo "::error::Unexpected merge_type '$merge_type' on branch 20.0 (expected fast-forward or none; 20.0 must remain pure upstream!)."
+            exit 1
+          fi
